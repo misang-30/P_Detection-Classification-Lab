@@ -3,10 +3,6 @@ import csv
 import os
 import sys
 
-# W&B 모듈이 import 될 때 sys.stdout을 가로채지 못하도록 원본 C-Stream(fd 1)으로 강제 고정
-_orig_stdout = sys.stdout
-import wandb
-sys.stdout = _orig_stdout
 
 import torch as torch
 from torch import nn
@@ -22,11 +18,6 @@ from typing import Dict, Any
 from plot_curves import plot
 from torch.optim.lr_scheduler import CosineAnnealingLR
 
-# 깨지거나 닫힌 표준 출력(stdout)을 OS 터미널 장치로 강제 재연결
-try:
-    sys.stdout.fileno()
-except Exception:
-    sys.stdout = open('/dev/stdout', 'w')
 
 def test_model(test_loader, best_ckpt_path="checkpoints/best.pt"):
     print("\n==========================================")
@@ -39,7 +30,7 @@ def test_model(test_loader, best_ckpt_path="checkpoints/best.pt"):
         raise FileNotFoundError(f"[!] '{best_ckpt_path}' 체크포인트가 없습니다.")
 
     # 1. 가중치 파일 로드
-    state_dict = torch.load(best_ckpt_path, map_location=device)
+    state_dict = torch.load(best_ckpt_path, map_location=device, weights_only=True)
 
     # 2. 첫 번째 Conv 레이어에서 width 자동 추출
     first_key = list(state_dict.keys())[0]

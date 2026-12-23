@@ -3,10 +3,6 @@ import csv
 import os
 import sys
 
-# W&B 모듈이 import 될 때 sys.stdout을 가로채지 못하도록 원본 C-Stream(fd 1)으로 강제 고정
-_orig_stdout = sys.stdout
-import wandb
-sys.stdout = _orig_stdout
 
 import torch as torch
 from torch import nn
@@ -24,24 +20,20 @@ from model import ResNet18Scratch
 from model import ResNet18FineTun
 
 
-# 깨지거나 닫힌 표준 출력(stdout)을 OS 터미널 장치로 강제 재연결
-try:
-    sys.stdout.fileno()
-except Exception:
-    sys.stdout = open('/dev/stdout', 'w')
 
-def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Dict[str, Any], csv_path : str = "training_log.csv", wandbOn: bool =True) :
+def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Dict[str, Any], csv_path : str = "training_log.csv", wandbOn: bool =False) :
     # =============== wandb 세팅 ====================
 
     run_name = get_name(hyperparameter)
 
     set_seed(hyperparameter['seed'])
     if wandbOn : 
+        import wandb
         wandb.init(
             project="cifar10-onboarding", 
             name = run_name, 
             config=hyperparameter,
-            settings=wandb.Settings(console="off", _service_wait= 300)
+            settings=wandb.Settings(console="off")
         )
 
     # ================== 모델 학습 ==================
@@ -80,6 +72,7 @@ def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Di
 
     # 저장할 파일 설정
     os.makedirs('checkpoints', exist_ok=True)
+    checkpoint_path = os.path.join("checkpoints", "best.pt" if csv_path == "training_log.csv" else f"{os.path.splitext(os.path.basename(csv_path))[0]}_best.pt")
 
     with open(csv_path, mode = 'w', newline="", encoding="utf-8") as f :
         writer = csv.writer(f)
@@ -90,6 +83,7 @@ def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Di
     bestVal_loss = float('inf') # 양의 무한대 사용.
     patience = 0
     best_epoch = 0
+    best_epoch_acc = 0.0
 
 
     for epoch in range(1, hyperparameter["epochs"] + 1) :
@@ -163,11 +157,10 @@ def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Di
         print(f"Epoch [{epoch}/{hyperparameter['epochs']}], Val Loss: {epoch_val_loss:.4f}, Val Acc: {epoch_val_acc:.4f}", flush=True)
 
         # ---------- 스케줄러 단계 업데이트 ----------
+        # 이번 epoch에서 사용한 학습률 기록
+        current_lr = optimizer.param_groups[0]['lr']
         if scheduler is not None:
             scheduler.step()
-
-        # 현재 적용된 실제 학습률 가져오기
-        current_lr = optimizer.param_groups[0]['lr']
 
 
         # ---------- 기록 ----------
@@ -195,36 +188,37 @@ def train (train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Di
             bestVal_loss = epoch_val_loss
             patience = 0 
             best_epoch = epoch
-            torch.save(model.state_dict(), 'checkpoints/best.pt')
+            best_epoch_acc = epoch_val_acc
+            torch.save(model.state_dict(), checkpoint_path)
 
 
         else : patience += 1   
 
-        if patience >= 10 :   # best_epoch, best_val_matric 출력, CSV/ 로그에 남기기
-            print("[Over Patience, Training Over ! ]", flush=True) 
-            print(f"[ Best Epoch : {best_epoch} ]", flush=True)
-            print(f"[ Best Loss : {bestVal_loss} ]", flush=True)
-
-            # CSV / 로그 저장
-            best_csv_path = "best_" + csv_path
-            file_exists = os.path.exists(best_csv_path)
-
-            with open(best_csv_path, 'a', newline='', encoding="utf-8") as f:
-                writer = csv.writer(f)
-                if not file_exists:
-                    writer.writerow(["width", "best_epoch", "best_val_loss", "epoch_val_acc"])
-                writer.writerow([hyperparameter["width"], best_epoch, round(bestVal_loss, 4), round(epoch_val_acc, 4)])
-            if wandbOn :
-                wandb.summary["best_val_acc"] = epoch_val_acc
-                wandb.summary["best_epoch"] = best_epoch
-                
+        if patience >= hyperparameter.get("patience", 10):
+            print("Early stopping", flush=True)
             break
-    wandb.finish()
+
+    if best_epoch == 0:
+        raise RuntimeError("No valid validation checkpoint was produced.")
+    best_csv_path = "best_" + csv_path
+    file_exists = os.path.exists(best_csv_path)
+    with open(best_csv_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(["width", "best_epoch", "best_val_loss", "epoch_val_acc"])
+        writer.writerow([hyperparameter["width"], best_epoch, round(bestVal_loss, 4), round(best_epoch_acc, 4)])
+    print(f"Best epoch: {best_epoch}, val loss: {bestVal_loss:.4f}, val acc: {best_epoch_acc:.4f}")
+    if wandbOn:
+        wandb.summary["val_acc_at_best_loss"] = best_epoch_acc
+        wandb.summary["best_epoch"] = best_epoch
+        wandb.finish()
+    model.load_state_dict(torch.load(checkpoint_path, map_location=device, weights_only=True))
     return model
 
 
-def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Dict[str, Any], csv_path : str = "training_log.csv", wandbOn: bool =True) :
+def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader, hyperparameter : Dict[str, Any], csv_path : str = "training_log.csv", wandbOn: bool =False) :
     # =============== 모델 세팅 ====================
+    set_seed(hyperparameter["seed"])
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") # GPU 세팅
     if modeltype == 0 :
@@ -247,11 +241,12 @@ def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader,
 
     set_seed(hyperparameter['seed'])
     if wandbOn : 
+        import wandb
         wandb.init(
             project="cifar10-onboarding", 
             name = run_name, 
             config=hyperparameter,
-            settings=wandb.Settings(console="off", _service_wait= 300)
+            settings=wandb.Settings(console="off")
         )
 
 
@@ -281,6 +276,7 @@ def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader,
 
     # 저장할 파일 설정
     os.makedirs('checkpoints', exist_ok=True)
+    checkpoint_path = os.path.join("checkpoints", "best.pt" if csv_path == "training_log.csv" else f"{os.path.splitext(os.path.basename(csv_path))[0]}_best.pt")
 
     with open(csv_path, mode = 'w', newline="", encoding="utf-8") as f :
         writer = csv.writer(f)
@@ -291,6 +287,7 @@ def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader,
     bestVal_loss = float('inf') # 양의 무한대 사용.
     patience = 0
     best_epoch = 0
+    best_epoch_acc = 0.0
 
     # ================== 모델 학습 ==================
 
@@ -370,11 +367,10 @@ def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader,
         print(f"Epoch [{epoch}/{hyperparameter['epochs']}], Val Loss: {epoch_val_loss:.4f}, Val Acc: {epoch_val_acc:.4f}", flush=True)
 
         # ---------- 스케줄러 단계 업데이트 ----------
+        # 이번 epoch에서 사용한 학습률 기록
+        current_lr = optimizer.param_groups[0]['lr']
         if scheduler is not None:
             scheduler.step()
-
-        # 현재 적용된 실제 학습률 가져오기
-        current_lr = optimizer.param_groups[0]['lr']
 
 
         # ---------- 기록 ----------
@@ -402,31 +398,31 @@ def train_type(modeltype: int ,train_loader :DataLoader,val_loader : DataLoader,
             bestVal_loss = epoch_val_loss
             patience = 0 
             best_epoch = epoch
-            torch.save(model.state_dict(), 'checkpoints/best.pt')
+            best_epoch_acc = epoch_val_acc
+            torch.save(model.state_dict(), checkpoint_path)
 
 
         else : patience += 1   
 
-        if patience >= 10 :   # best_epoch, best_val_matric 출력, CSV/ 로그에 남기기
-            print("[Over Patience, Training Over ! ]", flush=True) 
-            print(f"[ Best Epoch : {best_epoch} ]", flush=True)
-            print(f"[ Best Loss : {bestVal_loss} ]", flush=True)
-
-            # CSV / 로그 저장
-            best_csv_path = "best_" + csv_path
-            file_exists = os.path.exists(best_csv_path)
-
-            with open(best_csv_path, 'a', newline='', encoding="utf-8") as f:
-                writer = csv.writer(f)
-                if not file_exists:
-                    writer.writerow(["width", "best_epoch", "best_val_loss", "epoch_val_acc"])
-                writer.writerow([hyperparameter["width"], best_epoch, round(bestVal_loss, 4), round(epoch_val_acc, 4)])
-            if wandbOn :
-                wandb.summary["best_val_acc"] = epoch_val_acc
-                wandb.summary["best_epoch"] = best_epoch
-                
+        if patience >= hyperparameter.get("patience", 10):
+            print("Early stopping", flush=True)
             break
-    wandb.finish()
+
+    if best_epoch == 0:
+        raise RuntimeError("No valid validation checkpoint was produced.")
+    best_csv_path = "best_" + csv_path
+    file_exists = os.path.exists(best_csv_path)
+    with open(best_csv_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(["width", "best_epoch", "best_val_loss", "epoch_val_acc"])
+        writer.writerow([hyperparameter["width"], best_epoch, round(bestVal_loss, 4), round(best_epoch_acc, 4)])
+    print(f"Best epoch: {best_epoch}, val loss: {bestVal_loss:.4f}, val acc: {best_epoch_acc:.4f}")
+    if wandbOn:
+        wandb.summary["val_acc_at_best_loss"] = best_epoch_acc
+        wandb.summary["best_epoch"] = best_epoch
+        wandb.finish()
+    model.load_state_dict(torch.load(checkpoint_path, map_location=device, weights_only=True))
     return model
 
 
@@ -509,7 +505,7 @@ if __name__ == "__main__" :
     config = hyperparameter
 
     # train 시작 
-    wandbOn = True # wandb 사용 여부
+    wandbOn = os.getenv("CV_WANDB", "0") == "1"
 
     train_loader, val_loader = get_dataloaders()
 

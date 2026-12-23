@@ -1,21 +1,30 @@
+import argparse
 import time
+from pathlib import Path
 from ultralytics import YOLO
 
-# 조건 리스트  
-modelVal = ["yolo26n", "yolo26s", "yolo26m"]
-confVal = [0.1,0.25,0.5,0.8]
-imgVal = [320,640, 1280]
-deviceVal = [0,"CPU"]
-
-  
-# i값을 조건 리스트 인덱스에 넣어 측정
-for i in range(2) :
-	model = YOLO(modelVal[0])
-	t0, n = time.time(), 0
-	for result in model.predict(source="football.mp4", stream=True, conf=confVal[2], imgsz = imgVal[1], device= deviceVal[i] ,verbose =False, show=True, save = True ):
-		n += 1
-		persons = [b for b in result.boxes if model.names[int(b.cls)] == "person"]
-		print(f"frame {n:4d}: person {len(persons)}명")
-		
-	print(f"평균 {n / (time.time() - t0):.1f} FPS")
-	
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description="YOLO video detection and FPS measurement")
+    p.add_argument("--source", required=True)
+    p.add_argument("--model", default="yolo26n.pt")
+    p.add_argument("--conf", type=float, default=0.5)
+    p.add_argument("--imgsz", type=int, default=640)
+    p.add_argument("--device", default=None)
+    p.add_argument("--show", action="store_true")
+    p.add_argument("--no-save", action="store_true")
+    args = p.parse_args()
+    model = YOLO(args.model)
+    t0, n, total, maximum = time.perf_counter(), 0, 0, 0
+    for result in model.predict(source=args.source, stream=True, conf=args.conf, imgsz=args.imgsz,
+                                device=args.device, verbose=False, show=args.show, save=not args.no_save,
+                                project=str(Path(__file__).resolve().parents[2] / "results/generated/yolo"), name="video"):
+        n += 1
+        count = sum(model.names[int(b.cls.item())] == "person" for b in result.boxes)
+        total += count
+        maximum = max(maximum, count)
+        print(f"frame {n:4d}: person {count}")
+    elapsed = time.perf_counter() - t0
+    if n:
+        print(f"Frames: {n}, FPS: {n / elapsed:.1f}, total person detections: {total}, mean/frame: {total / n:.2f}, max/frame: {maximum}")
+    else:
+        print("No frames processed.")

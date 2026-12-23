@@ -43,6 +43,7 @@ class SmallCNN ( nn.Module) :
         self.head = nn.Sequential(  
             nn.AdaptiveAvgPool2d(1), # 4C x 4 x 4 → 4C x 1 x 1 (평균값 뽑아낸다.)
             nn.Flatten(), # 4C x 1 x 1 → 4C (펼치기)
+            nn.Dropout(p=dropout_p),
             nn.Linear(width*4, 10) # 4C → 10 , 요약한 4C개의 특징을 10개의 클래스에 대응
 
         )

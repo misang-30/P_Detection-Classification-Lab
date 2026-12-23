@@ -3,10 +3,6 @@ import csv
 import os
 import sys
 
-# W&B 모듈이 import 될 때 sys.stdout을 가로채지 못하도록 원본 C-Stream(fd 1)으로 강제 고정
-_orig_stdout = sys.stdout
-import wandb
-sys.stdout = _orig_stdout
 
 
 import torch
@@ -15,29 +11,23 @@ import torchvision.models as models
 import torchvision.datasets as datasets
 import torchvision.transforms as transforms
 from torch.utils.data import Subset, DataLoader
-from data import get_hyperparameter
+from data import get_hyperparameter, set_seed
 from train import train
 from typing import Dict, Any
 from plot_curves import plot
 from train import train_type
 
 
-# 깨지거나 닫힌 표준 출력(stdout)을 OS 터미널 장치로 강제 재연결
-try:
-    sys.stdout.fileno()
-except Exception:
-    sys.stdout = open('/dev/stdout', 'w')
 
 
 
 
-def train_finetune (num : int ) :
-    print("not implemented yet")
+
 
 
 if __name__ == "__main__":
     print("<< Direct Call >> ")
-    print("<< Day 5 : LabC >> \n")
+    print("<< Day 5 : LabD >> \n")
 
 
     # 하이퍼 퍼라미터 불러오기
@@ -47,6 +37,7 @@ if __name__ == "__main__":
     # 1). 500장 이미지 불러오기
     
     # CIFAR-10 전체 중에서 딱 600장을 뽑을 인덱스를 만듭니다.
+    set_seed(hyperparameters["seed"])
     indicesTotal = torch.randperm(50000)[:600]
     train_indices = indicesTotal[:500]  # 500장만 선택
     val_indices = indicesTotal[500:600]  # 나머지 100장은 검증용으로 선택
@@ -94,13 +85,13 @@ if __name__ == "__main__":
 
     # 2.SmallCNN 학습
     print("[Train] SmallCNN ")
-    train_type(0,train_loader, val_loader, hyperparameters, "labD_SmallCNN.csv", wandbOn=True)
+    train_type(0,train_loader, val_loader, hyperparameters, "labD_SmallCNN.csv", wandbOn=os.getenv("CV_WANDB", "0") == "1")
 
     # 3.Resnet - Scratch Version 학습 
     print("[Train] Resnet - Scratch Version")
-    train_type(1,train_loader, val_loader, hyperparameters, "labD_Resnet.csv", wandbOn=True)
+    train_type(1,train_loader, val_loader, hyperparameters, "labD_ResnetScratch.csv", wandbOn=os.getenv("CV_WANDB", "0") == "1")
     
     
     # 4.Resnet - Pretrained 학습 
     print("[Train] Resnet - Pretrained")
-    train_type(2,train_loader, val_loader, hyperparameters, "labD_Resnet.csv", wandbOn=True)
+    train_type(2,train_loader, val_loader, hyperparameters, "labD_Resnet.csv", wandbOn=os.getenv("CV_WANDB", "0") == "1")

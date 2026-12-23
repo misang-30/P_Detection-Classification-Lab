@@ -1,11 +1,14 @@
 
 # ruff: noqa
+from pathlib import Path
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
 
 
-def plot(fileName : str,saveAddr : str = "../../img/train_plt.png") : 
+def plot(fileName : str,saveAddr : str = "../../results/generated/train_plt.png") : 
     # 1). Train 데이터 가져오기
     df =pd.read_csv(fileName)
     epochs = df["epoch"]
@@ -38,6 +41,7 @@ def plot(fileName : str,saveAddr : str = "../../img/train_plt.png") :
     ax2.grid(True)
 
     plt.tight_layout()
+    Path(saveAddr).parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(saveAddr)
     #plt.show()
     plt.close()

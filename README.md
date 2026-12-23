@@ -1,75 +1,152 @@
-# CV-onboarding  
-- 컴퓨터비전 연구실 학부연구생 온보딩 과정 기록입니다.
+# CV Onboarding — Object Detection & Image Classification
 
-## 환경
-- Ubuntu 20.04 LTS / GTX 1080Ti / CUDA 12.4 / PyTorch 2.4+
+컴퓨터비전 연구실 학부연구생 과정에서 진행한 객체 검출 및 이미지 분류 프로젝트입니다. 사전학습된 YOLO 모델의 추론 실험과 PyTorch 기반 CNN 학습 파이프라인 구현을 통해 모델의 성능, 연산량, 학습 조건 및 일반화 성능을 비교했습니다.
 
-## 목차
-1. [우분투 설치](docs/01_ubuntu_install.md)
-2. [NVIDIA 드라이버 · CUDA 설치](docs/02_nvidia_cuda.md)
-3. [VS Code 개발 환경 설정](docs/03_vscode_setup.md)
-4. [Pytorch 설치](docs/04_pytorch.md)
-5. [YOLO 데모 및 실험](docs/04_yolo_demo.md)
-6. [SmallCNN 학습 파이프라인 구축](docs/05_training_basic.md)
-7. [SmallCNN 실험 노트](docs/06_experiments.md)
+## 1. YOLO 객체 검출
 
-## 실행 방법
+YOLO26n/s/m 모델을 이용해 이미지, 영상 및 웹캠에서 객체를 검출합니다. Confidence threshold, 입력 해상도, 모델 크기, CPU/GPU에 따른 검출 수와 처리 속도를 비교했습니다.
+
+<p align="center">
+  <img src="img/YOLO_webcam.png" width="48%" alt="Webcam detection">
+  <img src="img/video.png" width="48%" alt="Video detection">
+</p>
+
+879프레임 영상에서 YOLO26n, 입력 크기 640, confidence 0.5 조건의 CPU/GPU 비교 기록입니다.
+
+| Device | FPS | 프레임당 평균 사람 검출 수 |
+| --- | ---: | ---: |
+| GTX 1080 Ti | 58.7 | 4.50 |
+| CPU | 19.9 | 4.78 |
+
+FPS는 영상 처리 전체 시간 기준이며, 검출 수는 정답과 대조한 정확도가 아닙니다. 자세한 조건별 결과는 [YOLO 실험](docs/04_yolo_demo.md)을 참고하세요.
+
+## 2. CIFAR-10 이미지 분류
+
+PyTorch의 `Dataset`, `DataLoader`, `nn.Module`을 사용해 SmallCNN과 학습 루프를 구현했습니다. SGD, CrossEntropyLoss, learning rate scheduler, early stopping, checkpoint, CSV 및 W&B 실험 기록을 구성했습니다.
+
+```mermaid
+flowchart LR
+    A[CIFAR-10] --> B[Train / Validation Split]
+    B --> C[DataLoader]
+    C --> D[SmallCNN / ResNet18]
+    D --> E[Training & Validation]
+    E --> F[Best Checkpoint]
+    E --> G[CSV / W&B]
+    F --> H[Test Evaluation]
+```
+
+SmallCNN은 3개의 convolution block과 global average pooling, 10-class linear classifier로 구성됩니다. 기본 width는 32이며 16/32/64를 비교했습니다.
+
+<p align="center">
+  <img src="img/train_plt2.png" width="80%" alt="Training and validation curves">
+</p>
+
+### 학습 실험 결과
+
+| 실험 변수 | 비교 조건 | 기록된 Best Val Accuracy |
+| --- | --- | --- |
+| Train data | 500 → 45,000 | 41.7% → 80.5% |
+| Model width | 16 / 32 / 64 | 78.3% / 78.9% / 86.28% |
+| Augmentation | None / Crop / Crop+Flip | 79.6% / 83.32% / 85.18% |
+| Scheduler | None / Cosine | 80.2% / 82.8% |
+
+과적합 유도, seed별 편차, 데이터 누수, validation/test 성능 차이, SmallCNN과 ResNet18의 학습 비교도 수행했습니다.
+
+<p align="center">
+  <img src="img/overfitting_plot2.png" width="80%" alt="Overfitting experiment">
+</p>
+
+위 수치는 기존 실험 기록이며 현재 코드로 재측정한 값은 아닙니다. 기존 코드의 검증 데이터 증강, dropout 미적용, test 정규화 차이 등의 한계와 결과 해석은 [실험 결과](docs/06_experiments.md)에 정리했습니다.
+
+## 3. 개발 환경
+
+| 항목 | 환경 |
+| --- | --- |
+| OS | Ubuntu 20.04 LTS |
+| GPU | NVIDIA GTX 1080 Ti |
+| Python | 3.11 |
+| PyTorch / torchvision | 2.6.0+cu124 / 0.21.0+cu124 |
+| CUDA | 12.4 |
+| Object detection | Ultralytics YOLO26 |
+
+## 4. 설치 및 실행
+
+저장소 최상위 폴더에서 실행합니다. Conda 및 NVIDIA 드라이버 설정은 [설치 가이드](docs/INSTALLATION.md)를 참고하세요.
+
 ```bash
 conda env create -f environment.yml
-conda activate pytorch_env
-python src/yolo/webcam_demo.py
+conda activate cv-onboarding
+python -m pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+python -m pip install -r requirements.txt -c constraints.txt
+python src/check_env.py
 ```
 
+이미지 검출:
 
-
-## Lab
-### 1). YOLO
+```bash
+python src/yolo/predict_image.py --source img/test.png --device 0
 ```
-cv-onboarding/
-├── README.md                  
-├── .gitignore
-├── environment.yml            # conda 환경 기록
+
+웹캠 검출:
+
+```bash
+python src/yolo/webcam_demo.py --device 0
+```
+
+CIFAR-10 학습:
+
+```bash
+cd src/train
+python train.py
+```
+
+CPU 사용 시 YOLO의 `--device 0`을 `--device cpu`로 변경합니다. CNN은 CUDA 사용 가능 여부에 따라 자동 선택합니다. CIFAR-10 및 사전학습 가중치는 최초 실행 시 다운로드됩니다.
+
+## 5. 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [Installation](docs/INSTALLATION.md) | 드라이버, Conda, PyTorch 및 의존성 설치 |
+| [User Guide](docs/USER_GUIDE.md) | YOLO 실행 및 학습 실험 방법 |
+| [YOLO Experiments](docs/04_yolo_demo.md) | 모델, confidence, 해상도, CPU/GPU 비교 |
+| [Training Pipeline](docs/05_training_basic.md) | 데이터, CNN 구조, 학습 루프 |
+| [Experiment Results](docs/06_experiments.md) | 통제 실험, 과적합, 데이터 누수 및 모델 비교 |
+| [Development Environment](docs/DEVELOPMENT_ENVIRONMENT.md) | 기존 개발 환경 및 버전 |
+
+## 6. 저장소 구조
+
+```text
+CV-onboarding/
+├── README.md
+├── environment.yml
+├── requirements.txt
+├── constraints.txt
 ├── docs/
-│   ├── 01-ubuntu-install.md   # 우분투 설치 기록
-│   ├── 02-nvidia-cuda.md      # 드라이버·CUDA 설치 기록
-│   ├── 03-vscode-setup.md     # VS Code 설정 기록
-│   └── 04-yolo-demo.md        # YOLO 실습 기록
-├── img/                       # 문서에 넣을 캡처 이미지
+├── img/                     # 기존 실험 이미지 및 그래프
+├── results/original/        # 기존 CSV 실험 기록
 └── src/
     ├── check_env.py
-    └── yolo/
-        ├── predict_image.py
-        ├── predict_video.py
-        └── webcam_demo.py
+    ├── yolo/
+    │   ├── predict_image.py
+    │   ├── predict_video.py
+    │   └── webcam_demo.py
+    └── train/
+        ├── configs/
+        ├── data.py
+        ├── model.py
+        ├── train.py
+        ├── plot_curves.py
+        ├── overfit.py
+        ├── dataleak.py
+        ├── labC.py
+        └── labD.py
 ```
 
+## 7. References
 
-### 2).SmallCNN Model Train
-```
-cv-onboarding/
-├── docs/
-│   ├── ...
-│   ├── 05-training-basics.md     # 문서 1: 학습 파이프라인 구축 기록
-│   └── 06-experiments.md         # 문서 2: 실험 노트 (핵심 산출물)
-└── src/
-    └── train/                    # 정리된 코드
-        ├── data.py               # Day1 : 데이터 불러오기. Dataset / DataLoader / split
-        ├── model.py              # Day2 : 모델 직접 구현하기 . 직접 구현한 CNN
-        ├── train.py              # Day2 : 학습 루프 구현하기 / Day4 : 변수 통제 실험.
-        ├── plot_curves.py        # CSV → 곡선 그리기 (Day 1~2용)
-        ├── overfit.py            # Day3 : 과적합 제조하기
-        ├── dataleak.py           # Day5 - Lab B : 데이터 누수 실험 
-        ├── labC.py               # Day5 - Lab C : Val set 오염 실험.
-        ├── labD.py               # Day5 - Lab D : SmallCNN , ResNet18 비교 실험.      
-        └── configs/
-            └── baseline.yaml
-        └── old/                           # 결과물만 확인한 코드
-            ├── data_prev.py               # Day1 : 데이터 불러오기
-            ├── model_prev.py              # Day2 : 모델 직접 구현하기 
-            └── train_prev.py              # Day3 : 학습 루프 구현하기 
+- [PyTorch](https://pytorch.org/) / [torchvision](https://github.com/pytorch/vision)
+- [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
+- [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html)
+- [Weights & Biases](https://wandb.ai/)
 
-        
-```
-
-
-
+외부 모델 및 데이터셋은 각각의 라이선스와 이용 조건을 따릅니다.

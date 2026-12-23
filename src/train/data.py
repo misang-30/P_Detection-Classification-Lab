@@ -6,7 +6,7 @@ import numpy as np
 
 import torch as torch
 from torchvision import datasets, transforms
-from torch.utils.data import ConcatDataset,Dataset, random_split, DataLoader
+from torch.utils.data import ConcatDataset,Dataset, Subset, random_split, DataLoader
 from typing import Dict, Any
 
 
@@ -102,11 +102,15 @@ def get_dataloaders ():
 	unused_num = len(train_full)-(train_num+val_num)
 
 	# 2). train/validation 데이터셋 분리
-	train_data, val_data, _ = random_split(
+	train_data, val_indices, _ = random_split(
 		train_full,
 		[train_num, val_num, unused_num],
 		generator = generator
 	)
+
+	# 검증 데이터는 학습 증강 없이 동일한 정규화만 적용한다.
+	val_full = datasets.CIFAR10(root="./data", train=True, download=False, transform=build_transforms("none"))
+	val_data = Subset(val_full, val_indices.indices)
 
 	# print("train data :", len(train_data))
 	# print("validation data :", len(val_data))
@@ -136,18 +140,13 @@ def get_dataloaders ():
 
 def getTest_dataloaders() :
 
-    # MEAN과 STD는 CIFAR-10 표준 값을 사용합니다.
-    CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
-    CIFAR10_STD  = (0.2470, 0.2435, 0.2616)
+    # 학습/검증과 동일한 정규화를 적용한다.
 
     if not hyperparameter : 
         get_hyperparameter() 
                 
 
-    test_transform = transforms.Compose([
-        transforms.ToTensor(),
-        transforms.Normalize(CIFAR10_MEAN, CIFAR10_STD)
-    ])
+    test_transform = build_transforms("none")
 
     # 2. CIFAR-10 Test 데이터셋 로드 (transform 필수 포함)
     test_set = datasets.CIFAR10(

@@ -20,3 +20,9 @@ val_num : 5000       # validation data 수
 
 
 
+
+concept: "overfit"
+dropout: 0.0
+scheduler: "none"
+augmentation: "none"
+patience: 100

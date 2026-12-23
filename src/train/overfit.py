@@ -13,7 +13,7 @@ from plot_curves import plot
 
 
 training_log = "training_log_overfit.csv"
-plotAddr = "../../img/overfitting_plot.png"
+plotAddr = "../../results/generated/overfitting_plot.png"
 
 
 def overfitLab() : 
