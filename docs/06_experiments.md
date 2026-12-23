@@ -14,13 +14,21 @@
 | Scheduler / augmentation | None / None |
 | Seed | 42 |
 
-![Training curves](../img/train_plt2.png)
+| 기존 학습 곡선 | Baseline 실험 노트에 수록된 곡선 |
+| --- | --- |
+| ![Training curves, additional run](../img/train_plt.png) | ![Baseline training curves](../img/train_plt2.png) |
+
+두 그림에서 train loss는 감소하고 train accuracy는 상승하지만 validation loss와 accuracy는 중간부터 변동합니다. 학습 데이터에서의 성능 개선이 검증 데이터에서 같은 폭의 개선으로 이어지지 않는 모습을 보여줍니다. `train_plt.png`의 정확한 설정과 CSV 대응은 기존 기록에서 확인되지 않아 별도의 참고 곡선으로 제시합니다. `train_plt2.png`는 기존 baseline 설명에 포함된 그림입니다.
 
 ## 2. 과적합 유도
 
 Train 500장, validation 5,000장, width 64, 최대 100 epoch 조건에서 train accuracy가 100%에 접근하는 반면 validation accuracy는 낮게 유지되는 현상을 관찰했습니다. 기록상 validation loss는 epoch 37에서 1.6825, 최대 validation accuracy는 epoch 87/96에서 46.90%였습니다. Cross entropy는 오답에 높은 확신을 부여할수록 증가할 수 있으므로 accuracy와 loss가 서로 다른 양상을 보일 수 있습니다.
 
-![Overfitting](../img/overfitting_plot2.png)
+| 기존 과적합 곡선 (추가 기록) | 100 epoch 과적합 실험 |
+| --- | --- |
+| ![Additional overfitting curve](../img/overfitting_plot.png) | ![100 epoch overfitting curve](../img/overfitting_plot2.png) |
+
+왼쪽에서도 train accuracy가 거의 1에 도달하지만 validation accuracy는 약 0.4 수준에 머뭅니다. 오른쪽에서는 이 차이가 장기간 유지됩니다. `overfitting_plot.png`의 정확한 학습 설정은 확인되지 않으므로 위 100 epoch 실험의 수치와 직접 연결하지 않습니다.
 
 ## 3. 통제 실험
 
@@ -58,8 +66,13 @@ Train 500장, validation 5,000장, width 64, 최대 100 epoch 조건에서 train
 
 Width 64의 기록은 86.28%, Crop+Flip의 기록은 85.18%였습니다. 모델 width 증가에는 파라미터 및 학습 시간 증가가 수반됩니다. 기존 기록에서 width 32는 약 100초, width 64는 약 224.5초였습니다. 다만 아래 한계 때문에 augmentation 및 dropout 효과는 재실험이 필요합니다.
 
-![Learning rate accuracy](../img/lr4graph.png)
-![Learning rate loss](../img/lrvalloss.png)
+![Learning rate settings](../img/lr4graph.png)
+
+*Learning rate 설정 비교:* 0.5, 0.05, 0.005, 0.0005의 학습률 기록입니다. 정확도 그래프가 아니라 학습률 자체를 기록한 그림입니다.
+
+![Validation loss by learning rate](../img/lrvalloss.png)
+
+*Validation loss 비교:* 네 학습률에서 epoch별 검증 손실의 변화입니다. 기존 기록에서 0.05는 가장 높은 Best Val Accuracy(83.0%)를 보였고, 0.0005는 30 epoch까지 진행되었습니다. 이 결과만으로 다른 데이터나 모델에서도 0.05가 최적이라고 일반화할 수는 없습니다.
 
 ## 4. Seed 비교 (Lab A)
 
@@ -108,7 +121,7 @@ Train 500장, validation 100장으로 비교한 기록입니다. 아래 값은 �
 | --- | --- | --- |
 | ![SmallCNN](../img/labD_smallCNN.png) | ![Scratch](../img/labD_resnetScratch.png) | ![Pretrained](../img/labD_resnetPretrain.png) |
 
-사전학습 모델은 입력 크기, 정규화, batch size가 다르므로 모델 구조 및 사전학습 효과만을 분리한 비교는 아닙니다.
+세 그래프는 각 모델의 train/validation loss 및 accuracy 기록입니다. SmallCNN은 validation accuracy가 크게 변동하며, ResNet18 scratch와 pretrained도 train 성능 개선에 비해 validation 성능이 제한적입니다. 사전학습 모델은 입력 크기, 정규화, batch size가 다르므로 모델 구조 및 사전학습 효과만을 분리한 비교는 아닙니다.
 
 ## 8. 결과 해석 및 재실험 조건
 

@@ -1,4 +1,4 @@
-# Object Detection & Image Classification
+# Computer Vision Experiments — Object Detection & Image Classification
 
 컴퓨터비전 연구실 학부연구생 과정에서 진행한 객체 검출 및 이미지 분류 프로젝트입니다. 사전학습된 YOLO 모델의 추론 실험과 PyTorch 기반 CNN 학습 파이프라인 구현을 통해 모델의 성능, 연산량, 학습 조건 및 일반화 성능을 비교했습니다.
 
@@ -19,6 +19,15 @@ YOLO26n/s/m 모델을 이용해 이미지, 영상 및 웹캠에서 객체를 검
 | CPU | 19.9 | 4.78 |
 
 FPS는 영상 처리 전체 시간 기준이며, 검출 수는 정답과 대조한 정확도가 아닙니다. 자세한 조건별 결과는 [YOLO 실험](docs/04_yolo_demo.md)을 참고하세요.
+
+### 검출 조건 및 실패 사례 분석
+
+| 입력 해상도 320 | 입력 해상도 1280 |
+| --- | --- |
+| ![Low resolution](img/2_test1.jpg) | ![High resolution](img/2_test3.jpg) |
+| 사람 3명 검출 | 사람 13명 검출 |
+
+같은 이미지에서 YOLO26n의 입력 해상도만 변경한 기존 결과입니다. 검출 수의 증가와 실제 검출 정확도는 구분합니다. 모델 크기 및 confidence 비교, CPU/CUDA 처리 시간, 형태 혼동·반사·가림에 의한 오검출/미검출 사례는 [YOLO 정지 이미지 및 영상 실험](docs/04_yolo_demo.md)에 그림과 함께 정리했습니다.
 
 ## 2. CIFAR-10 이미지 분류
 
@@ -116,7 +125,7 @@ CPU 사용 시 YOLO의 `--device 0`을 `--device cpu`로 변경합니다. CNN은
 ## 6. 저장소 구조
 
 ```text
-CV-onboarding/
+Computer-Vision-Experiments/
 ├── README.md
 ├── environment.yml
 ├── requirements.txt
