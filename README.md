@@ -1,4 +1,4 @@
-# CV Onboarding — Object Detection & Image Classification
+# Object Detection & Image Classification
 
 컴퓨터비전 연구실 학부연구생 과정에서 진행한 객체 검출 및 이미지 분류 프로젝트입니다. 사전학습된 YOLO 모델의 추론 실험과 PyTorch 기반 CNN 학습 파이프라인 구현을 통해 모델의 성능, 연산량, 학습 조건 및 일반화 성능을 비교했습니다.
 
